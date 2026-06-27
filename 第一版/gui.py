@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 from core import merge_markdown
-from ui_model import MergeWorkspace, parse_drop_paths
+from ui_model import MergeWorkspace
 
 try:  # pragma: no cover - optional dependency in the local environment
     import flet as ft
@@ -255,7 +255,7 @@ def _drop_card_content() -> "ft.Control":
             [
                 ft.Icon(ft.Icons.UPLOAD_FILE, color=ACCENT, size=42),
                 ft.Text(
-                    "拖拽 Markdown 文件或文件夹到这里",
+                    "点击按钮选择 Markdown 文件或文件夹",
                     color=TEXT,
                     size=18,
                     weight=ft.FontWeight.W_700,
@@ -263,7 +263,7 @@ def _drop_card_content() -> "ft.Control":
                     text_align=ft.TextAlign.CENTER,
                 ),
                 ft.Text(
-                    "也可以使用左下方按钮选择文件夹，或直接选择多个 Markdown 文件。",
+                    "支持选择文件夹，或直接选择多个 Markdown 文件。",
                     color=MUTED,
                     size=13,
                     font_family=FONT_STACK,
@@ -506,18 +506,6 @@ def run() -> None:
         workspace.output_path = selected
         sync_ui()
 
-    def on_drop_accept(event) -> None:
-        raw = getattr(event, "data", "") or getattr(event, "files", "")
-        if hasattr(event, "files") and getattr(event, "files", None):
-            picked = []
-            for file in event.files:
-                if getattr(file, "path", None):
-                    picked.append(Path(file.path))
-            update_from_paths(picked)
-            return
-        dropped = parse_drop_paths(str(raw))
-        update_from_paths(dropped)
-
     def on_split_drag(event) -> None:
         delta_x = _split_drag_delta_x(event)
         if not delta_x:
@@ -544,7 +532,7 @@ def run() -> None:
             font_family=FONT_STACK,
         )
         subtitle = ft.Text(
-            "自然排序后直接拼贴，每个文件之间空两行。左侧上传，右侧预览，拖动中间分割线可调整宽度。",
+            "自然排序后直接拼贴，每个文件之间空两行。左侧选择输入，右侧预览，拖动中间分割线可调整宽度。",
             color=MUTED,
             size=14,
             font_family=FONT_STACK,
@@ -590,23 +578,15 @@ def run() -> None:
             on_click=choose_files,
         )
 
-        drop_zone_wrapper = drop_zone
-        drag_target_cls = getattr(ft, "DragTarget", None)
-        if drag_target_cls is not None:
-            try:
-                drop_zone_wrapper = drag_target_cls(content=drop_zone, on_accept=on_drop_accept)
-            except TypeError:
-                drop_zone_wrapper = drop_zone
-
         left_body = ft.Column(
             [
                 _build_hint_panel(
-                    "上传区",
-                    "把文件夹或多个 Markdown 文件拖到这里，或者直接用按钮选择。"
+                    "输入区",
+                    "点击卡片或使用按钮选择文件夹、多个 Markdown 文件，添加后会在这里列出。"
                 ),
                 _make_card(
                     ft.Container(
-                        content=drop_zone_wrapper,
+                        content=drop_zone,
                         expand=True,
                     ),
                     expand=True,
