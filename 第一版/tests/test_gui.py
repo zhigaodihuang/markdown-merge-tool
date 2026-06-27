@@ -21,10 +21,17 @@ class GuiLayoutTests(unittest.TestCase):
         self.assertIn("预计阅读时间约", message)
 
     def test_update_status_line_updates_control_and_page(self) -> None:
+        class FakeTextStyle:
+            def __init__(self, color=None, size=None, font_family=None):
+                self.color = color
+                self.size = size
+                self.font_family = font_family
+
         class FakeStatusLine:
             def __init__(self):
                 self.value = ""
                 self.color = ""
+                self.text_style = FakeTextStyle(color=gui.MUTED, size=13, font_family=gui.FONT_STACK)
 
         class FakePage:
             def __init__(self):
@@ -39,7 +46,7 @@ class GuiLayoutTests(unittest.TestCase):
         gui._update_status_line(status_line, fake_page, "已保存", color=gui.SUCCESS)
 
         self.assertEqual(status_line.value, "已保存")
-        self.assertEqual(status_line.color, gui.SUCCESS)
+        self.assertEqual(status_line.text_style.color, gui.SUCCESS)
         self.assertEqual(fake_page.update_calls, 1)
 
     def test_main_layout_height_uses_window_height_when_available(self) -> None:

@@ -196,7 +196,16 @@ def _update_status_line(status_line, page: "ft.Page", message: str, *, color: st
     if status_line is None:
         return
     status_line.value = message
-    status_line.color = color
+    text_style = getattr(status_line, "text_style", None)
+    if text_style is not None:
+        size = getattr(text_style, "size", 13)
+        font_family = getattr(text_style, "font_family", FONT_STACK)
+        if ft is not None and hasattr(ft, "TextStyle"):
+            status_line.text_style = ft.TextStyle(color=color, size=size, font_family=font_family)
+        else:
+            text_style.color = color
+    else:
+        status_line.color = color
     page.update()
 
 
@@ -590,11 +599,14 @@ def run() -> None:
             text_style=ft.TextStyle(color=TEXT, size=13, font_family=FONT_STACK),
             content_padding=_padding_symmetric(horizontal=18, vertical=16),
         )
-        status_line = ft.Text(
-            "等待合并操作。",
-            color=MUTED,
-            size=13,
-            font_family=FONT_STACK,
+        status_line = ft.TextField(
+            value="等待合并操作。",
+            read_only=True,
+            border=ft.InputBorder.NONE,
+            filled=False,
+            expand=True,
+            text_style=ft.TextStyle(color=MUTED, size=13, font_family=FONT_STACK),
+            content_padding=_padding_symmetric(horizontal=0, vertical=0),
         )
 
         drop_zone = ft.Container(
@@ -792,7 +804,14 @@ def run() -> None:
 
         status_bar = _make_card(
             ft.Container(
-                content=status_line,
+                content=ft.Row(
+                    [
+                        ft.Icon(ft.Icons.INFO_OUTLINED, color=ACCENT, size=18),
+                        status_line,
+                    ],
+                    spacing=10,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
                 padding=_padding_symmetric(horizontal=18, vertical=14),
             ),
             min_height=64,
