@@ -1,0 +1,3 @@
+Markdown Merge Tool
+Version: 1.0.0
+Build: 2026-06-27

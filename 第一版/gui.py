@@ -1,0 +1,577 @@
+"""Flet desktop UI for the Markdown merge tool."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from core import merge_markdown
+from ui_model import MergeWorkspace, parse_drop_paths
+
+try:  # pragma: no cover - optional dependency in the local environment
+    import flet as ft
+except Exception:  # pragma: no cover - import availability depends on install
+    ft = None
+
+
+APP_BG = "#F5F5F7"
+CARD_BG = "#FFFFFF"
+CARD_ALT = "#FBFBFD"
+BORDER = "#D2D2D7"
+BORDER_SOFT = "#E5E5EA"
+ACCENT = "#0071E3"
+TEXT = "#1D1D1F"
+MUTED = "#86868B"
+MUTED_LIGHT = "#A1A1A6"
+SUCCESS = "#0A7D38"
+FONT_STACK = "SF Pro Display"
+
+
+def _show_snack(page: "ft.Page", message: str, *, color: str = TEXT) -> None:
+    page.snack_bar = ft.SnackBar(
+        content=ft.Text(message, color="#FFFFFF", font_family=FONT_STACK, size=13),
+        bgcolor=color,
+    )
+    page.snack_bar.open = True
+    page.update()
+
+
+def _pill_button(
+    label: str,
+    icon: "ft.IconData | None",
+    on_click,
+    *,
+    bg_color: str = ACCENT,
+    fg_color: str = "#FFFFFF",
+) -> "ft.FilledButton":
+    return ft.FilledButton(
+        text=label,
+        icon=icon,
+        on_click=on_click,
+        style=ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=999),
+            bgcolor=bg_color,
+            color=fg_color,
+            padding=ft.padding.symmetric(horizontal=18, vertical=14),
+        ),
+    )
+
+
+def _file_rows(paths: list[Path]) -> list["ft.Control"]:
+    rows: list[ft.Control] = []
+    for path in paths:
+        rows.append(
+            ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, color=MUTED, size=18),
+                        ft.Text(path.as_posix(), color=TEXT, size=12, font_family=FONT_STACK),
+                    ],
+                    spacing=10,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                padding=ft.padding.symmetric(horizontal=12, vertical=10),
+                border_radius=14,
+                bgcolor=CARD_ALT,
+                border=ft.border.all(1, BORDER_SOFT),
+            )
+        )
+    return rows
+
+
+def _drop_card_content() -> "ft.Control":
+    return ft.Container(
+        content=ft.Column(
+            [
+                ft.Icon(ft.Icons.UPLOAD_FILE, color=ACCENT, size=42),
+                ft.Text(
+                    "拖拽 Markdown 文件或文件夹到这里",
+                    color=TEXT,
+                    size=18,
+                    weight=ft.FontWeight.W_700,
+                    font_family=FONT_STACK,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+                ft.Text(
+                    "也可以使用左下方按钮选择文件夹，或直接选择多个 Markdown 文件。",
+                    color=MUTED,
+                    size=13,
+                    font_family=FONT_STACK,
+                    text_align=ft.TextAlign.CENTER,
+                ),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10,
+            tight=True,
+        ),
+        alignment=ft.alignment.center,
+        expand=True,
+    )
+
+
+def _make_card(
+    content: "ft.Control",
+    *,
+    expand: bool = False,
+    min_height: int | None = None,
+    padding: int = 22,
+) -> "ft.Container":
+    return ft.Container(
+        content=content,
+        expand=expand,
+        padding=padding,
+        border_radius=26,
+        bgcolor=CARD_BG,
+        border=ft.border.all(1, BORDER),
+        shadow=ft.BoxShadow(
+            spread_radius=0,
+            blur_radius=18,
+            color="#14000000",
+            offset=ft.Offset(0, 8),
+        ),
+        min_height=min_height,
+    )
+
+
+def _build_hint_panel(title: str, body: str) -> "ft.Container":
+    return ft.Container(
+        content=ft.Column(
+            [
+                ft.Text(
+                    title,
+                    color=TEXT,
+                    size=24,
+                    weight=ft.FontWeight.W_700,
+                    font_family=FONT_STACK,
+                ),
+                ft.Text(
+                    body,
+                    color=MUTED,
+                    size=14,
+                    font_family=FONT_STACK,
+                    max_lines=4,
+                ),
+            ],
+            spacing=8,
+        ),
+        padding=ft.padding.only(bottom=6),
+    )
+
+
+def _set_default_output(workspace: MergeWorkspace, source: Path) -> None:
+    if workspace.output_path is not None:
+        return
+
+    base = source if source.is_dir() else source.parent
+    workspace.output_path = base / "merged.md"
+
+
+def _clamp_left_panel_width(page_width: float | None, current_width: float, delta_x: float) -> float:
+    window_width = page_width or 1280
+    min_left = 340
+    max_left = max(min_left, window_width - 460)
+    return max(min_left, min(max_left, current_width + delta_x))
+
+
+def _apply_left_panel_drag(layout_state: dict[str, object], page: "ft.Page", delta_x: float) -> float:
+    current_width = float(layout_state.get("left_width", 420))
+    new_width = _clamp_left_panel_width(page.window.width, current_width, delta_x)
+    layout_state["left_width"] = new_width
+
+    left_panel = layout_state.get("left_panel")
+    if left_panel is not None:
+        left_panel.width = new_width
+
+    page.update()
+    return new_width
+
+
+def _build_file_picker(*, on_select, on_result=None, **kwargs):
+    try:
+        return ft.FilePicker(on_select=on_select, **kwargs)
+    except TypeError:
+        callback = on_select if on_result is None else on_result
+        return ft.FilePicker(on_result=callback, **kwargs)
+
+
+def run() -> None:
+    if ft is None:
+        raise RuntimeError(
+            "Flet is not installed. Run `pip install -r requirements.txt` before starting the GUI."
+        )
+
+    workspace = MergeWorkspace()
+    pending_merge = {"value": False}
+    page_ref: dict[str, ft.Page] = {}
+    layout_state: dict[str, object] = {"left_width": 420, "left_panel": None}
+
+    def sync_ui() -> None:
+        files = workspace.files()
+        source_rows.controls = _file_rows(workspace.input_paths) or [
+            ft.Text("还没有添加任何输入。", color=MUTED, size=13, font_family=FONT_STACK)
+        ]
+        file_count.value = f"{len(files)} 个文件"
+        source_hint.value = workspace.preview_summary()
+        output_field.value = workspace.output_path.as_posix() if workspace.output_path else ""
+        output_label.value = workspace.output_name()
+        preview_box.value = workspace.merged_text()
+        preview_status.value = workspace.preview_summary()
+        selected_count.value = f"已添加 {len(workspace.input_paths)} 个输入项"
+        page_ref["page"].update()
+
+    def ensure_output_path() -> None:
+        if workspace.output_path is None and workspace.input_paths:
+            _set_default_output(workspace, workspace.input_paths[0])
+
+    def update_from_paths(paths: list[Path]) -> None:
+        if not paths:
+            _show_snack(page_ref["page"], "没有找到可用的路径。", color="#8A8A8E")
+            return
+
+        workspace.add_inputs(paths)
+        ensure_output_path()
+        sync_ui()
+
+    def on_pick_folder_result(event) -> None:
+        folder = getattr(event, "path", None)
+        if not folder:
+            return
+        update_from_paths([Path(folder)])
+
+    def on_pick_files_result(event) -> None:
+        selected = [Path(file.path) for file in getattr(event, "files", []) if getattr(file, "path", None)]
+        update_from_paths(selected)
+
+    def on_save_result(event) -> None:
+        selected = getattr(event, "path", None)
+        if not selected:
+            return
+
+        workspace.output_path = Path(selected)
+        sync_ui()
+
+        if pending_merge["value"]:
+            pending_merge["value"] = False
+            do_merge()
+
+    def merge_current_selection() -> None:
+        files = workspace.files()
+        if not files:
+            _show_snack(page_ref["page"], "请先添加 Markdown 文件或文件夹。", color="#B42318")
+            return
+
+        if workspace.output_path is None:
+            pending_merge["value"] = True
+            save_picker.save_file(
+                dialog_title="选择合并结果保存位置",
+                file_name="merged.md",
+                allowed_extensions=["md"],
+            )
+            return
+
+        do_merge()
+
+    def do_merge() -> None:
+        files = workspace.files()
+        if not files:
+            _show_snack(page_ref["page"], "没有可合并的 Markdown 文件。", color="#B42318")
+            return
+        if workspace.output_path is None:
+            _show_snack(page_ref["page"], "请先选择输出路径。", color="#B42318")
+            return
+
+        output_path = workspace.output_path
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(merge_markdown(files), encoding="utf-8")
+        _show_snack(page_ref["page"], f"已保存到 {output_path.as_posix()}", color=SUCCESS)
+        sync_ui()
+
+    def clear_inputs(_event=None) -> None:
+        workspace.clear_inputs()
+        workspace.output_path = None
+        pending_merge["value"] = False
+        sync_ui()
+
+    def choose_folder(_event=None) -> None:
+        folder_picker.get_directory_path(dialog_title="选择 Markdown 文件夹")
+
+    def choose_files(_event=None) -> None:
+        files_picker.pick_files(
+            allow_multiple=True,
+            dialog_title="选择 Markdown 文件",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["md", "markdown"],
+        )
+
+    def choose_output(_event=None) -> None:
+        save_picker.save_file(
+            dialog_title="选择输出文件",
+            file_name="merged.md",
+            allowed_extensions=["md"],
+        )
+
+    def on_drop_accept(event) -> None:
+        raw = getattr(event, "data", "") or getattr(event, "files", "")
+        if hasattr(event, "files") and getattr(event, "files", None):
+            picked = []
+            for file in event.files:
+                if getattr(file, "path", None):
+                    picked.append(Path(file.path))
+            update_from_paths(picked)
+            return
+        dropped = parse_drop_paths(str(raw))
+        update_from_paths(dropped)
+
+    def on_split_drag(event) -> None:
+        delta_x = getattr(event, "delta_x", 0) or getattr(event, "primary_delta", 0) or 0
+        if not delta_x:
+            return
+
+        _apply_left_panel_drag(layout_state, page_ref["page"], float(delta_x))
+
+    folder_picker = _build_file_picker(on_select=on_pick_folder_result)
+    files_picker = _build_file_picker(on_select=on_pick_files_result)
+    save_picker = _build_file_picker(on_select=on_save_result)
+
+    def build_page(page: ft.Page) -> None:
+        page_ref["page"] = page
+        page.title = "Markdown 合并工具"
+        page.bgcolor = APP_BG
+        page.padding = 24
+        page.window.min_width = 1080
+        page.window.min_height = 720
+        page.theme_mode = ft.ThemeMode.LIGHT
+        page.scroll = ft.ScrollMode.AUTO
+        page.overlay.extend([folder_picker, files_picker, save_picker])
+
+        title = ft.Text(
+            "Markdown 合并工具",
+            color=TEXT,
+            size=28,
+            weight=ft.FontWeight.W_700,
+            font_family=FONT_STACK,
+        )
+        subtitle = ft.Text(
+            "自然排序后直接拼贴，每个文件之间空两行。左侧上传，右侧预览，拖动中间分割线可调整宽度。",
+            color=MUTED,
+            size=14,
+            font_family=FONT_STACK,
+        )
+
+        source_rows = ft.Column(spacing=10, expand=True, scroll=ft.ScrollMode.AUTO)
+        selected_count = ft.Text("", color=MUTED, size=13, font_family=FONT_STACK)
+        source_hint = ft.Text("", color=MUTED, size=13, font_family=FONT_STACK)
+        output_field = ft.TextField(
+            value="",
+            read_only=True,
+            border=ft.InputBorder.NONE,
+            filled=True,
+            fill_color=CARD_ALT,
+            text_style=ft.TextStyle(color=TEXT, size=12, font_family=FONT_STACK),
+            content_padding=ft.padding.symmetric(horizontal=14, vertical=12),
+        )
+        output_label = ft.Text("未选择输出路径", color=TEXT, size=13, font_family=FONT_STACK)
+        file_count = ft.Text("0 个文件", color=MUTED, size=13, font_family=FONT_STACK)
+        preview_status = ft.Text("", color=MUTED, size=13, font_family=FONT_STACK)
+        preview_box = ft.TextField(
+            value="",
+            read_only=True,
+            multiline=True,
+            expand=True,
+            min_lines=20,
+            max_lines=None,
+            border=ft.InputBorder.NONE,
+            filled=True,
+            fill_color="#FFFFFF",
+            text_style=ft.TextStyle(color=TEXT, size=13, font_family=FONT_STACK),
+            content_padding=ft.padding.symmetric(horizontal=18, vertical=16),
+        )
+
+        drop_zone = ft.Container(
+            content=_drop_card_content(),
+            alignment=ft.alignment.center,
+            expand=True,
+            border_radius=24,
+            bgcolor="#F8F8FA",
+            border=ft.border.all(1, BORDER),
+            ink=True,
+            on_click=choose_files,
+        )
+
+        drop_zone_wrapper = drop_zone
+        drag_target_cls = getattr(ft, "DragTarget", None)
+        if drag_target_cls is not None:
+            try:
+                drop_zone_wrapper = drag_target_cls(content=drop_zone, on_accept=on_drop_accept)
+            except TypeError:
+                drop_zone_wrapper = drop_zone
+
+        left_body = ft.Column(
+            [
+                _build_hint_panel(
+                    "上传区",
+                    "把文件夹或多个 Markdown 文件拖到这里，或者直接用按钮选择。"
+                ),
+                _make_card(
+                    ft.Container(
+                        content=drop_zone_wrapper,
+                        expand=True,
+                    ),
+                    expand=True,
+                    min_height=230,
+                ),
+                ft.Row(
+                    [
+                        _pill_button("选择文件夹", ft.Icons.FOLDER_OPEN, choose_folder),
+                        _pill_button("选择文件", ft.Icons.UPLOAD_FILE, choose_files),
+                        _pill_button("清空", ft.Icons.DELETE_OUTLINE, clear_inputs, bg_color=TEXT),
+                    ],
+                    spacing=10,
+                    wrap=True,
+                ),
+                _make_card(
+                    ft.Column(
+                        [
+                            ft.Row(
+                                [
+                                    ft.Text(
+                                        "已添加内容",
+                                        color=TEXT,
+                                        size=18,
+                                        weight=ft.FontWeight.W_700,
+                                        font_family=FONT_STACK,
+                                    ),
+                                    ft.Container(expand=True),
+                                    selected_count,
+                                ],
+                                alignment=ft.MainAxisAlignment.START,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            ),
+                            source_hint,
+                            ft.Divider(height=1, color=BORDER_SOFT),
+                            source_rows,
+                        ],
+                        spacing=12,
+                        expand=True,
+                    ),
+                    expand=True,
+                    min_height=180,
+                ),
+                _make_card(
+                    ft.Column(
+                        [
+                            ft.Row(
+                                [
+                                    ft.Text(
+                                        "输出文件",
+                                        color=TEXT,
+                                        size=18,
+                                        weight=ft.FontWeight.W_700,
+                                        font_family=FONT_STACK,
+                                    ),
+                                    ft.Container(expand=True),
+                                    output_label,
+                                ],
+                                alignment=ft.MainAxisAlignment.START,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            ),
+                            output_field,
+                            ft.Row(
+                                [
+                                    _pill_button("选择输出", ft.Icons.SAVE_OUTLINED, choose_output),
+                                    _pill_button("合并并保存", ft.Icons.DOWNLOAD_DONE, merge_current_selection),
+                                ],
+                                spacing=10,
+                                wrap=True,
+                            ),
+                        ],
+                        spacing=12,
+                    ),
+                    min_height=160,
+                ),
+            ],
+            spacing=18,
+            expand=True,
+        )
+
+        left_panel = _make_card(left_body, min_height=640)
+        left_panel.width = layout_state["left_width"]
+        layout_state["left_panel"] = left_panel
+
+        handle = ft.GestureDetector(
+            content=ft.Container(
+                width=28,
+                bgcolor=APP_BG,
+                alignment=ft.alignment.center,
+                content=ft.Container(
+                    width=4,
+                    height=64,
+                    border_radius=999,
+                    bgcolor=BORDER,
+                    expand=False,
+                ),
+            ),
+            on_pan_update=on_split_drag,
+            mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,
+        )
+
+        right_panel = _make_card(
+            ft.Column(
+                [
+                    _build_hint_panel(
+                        "预览区",
+                        "这里显示合并后的 Markdown 原文。你可以直接检查顺序、段落间距和最终输出内容。"
+                    ),
+                    ft.Container(
+                        content=ft.Column(
+                            [
+                                ft.Row(
+                                    [
+                                        ft.Text(
+                                            "实时预览",
+                                            color=TEXT,
+                                            size=18,
+                                            weight=ft.FontWeight.W_700,
+                                            font_family=FONT_STACK,
+                                        ),
+                                        ft.Container(expand=True),
+                                        file_count,
+                                    ],
+                                    alignment=ft.MainAxisAlignment.START,
+                                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                ),
+                                preview_status,
+                                ft.Divider(height=1, color=BORDER_SOFT),
+                                preview_box,
+                            ],
+                            spacing=12,
+                            expand=True,
+                        ),
+                        expand=True,
+                    ),
+                ],
+                spacing=18,
+                expand=True,
+            ),
+            expand=True,
+            min_height=640,
+        )
+
+        layout = ft.Row(
+            [
+                left_panel,
+                ft.Container(width=28, content=handle, alignment=ft.alignment.center, bgcolor=APP_BG),
+                right_panel,
+            ],
+            spacing=0,
+            expand=True,
+            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+
+        page.add(title, subtitle, ft.Container(height=8), layout)
+        sync_ui()
+
+    ft.run(build_page)
+
+
+if __name__ == "__main__":
+    run()

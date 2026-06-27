@@ -1,0 +1,2 @@
+"""Markdown merge tool package."""
+

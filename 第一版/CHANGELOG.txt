@@ -1,0 +1,7 @@
+Markdown Merge Tool Changelog
+
+1.0.0
+- Initial Windows release
+- Recursive Markdown merge with natural sort order
+- Apple Minimalism UI with drag-and-drop support
+- High DPI awareness enabled for Windows

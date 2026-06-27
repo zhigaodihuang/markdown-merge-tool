@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+import gui
+
+
+class GuiLayoutTests(unittest.TestCase):
+    def test_build_file_picker_uses_on_select(self) -> None:
+        class FakePicker:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+        class FakeFT:
+            FilePicker = FakePicker
+
+        original_ft = gui.ft
+        gui.ft = FakeFT()
+        try:
+            picker = gui._build_file_picker(on_select=lambda _event: None)
+        finally:
+            gui.ft = original_ft
+
+        self.assertIn("on_select", picker.kwargs)
+        self.assertNotIn("on_result", picker.kwargs)
+
+    def test_clamp_left_panel_width_respects_minimum_and_maximum(self) -> None:
+        self.assertEqual(gui._clamp_left_panel_width(1280, 420, -200), 340)
+        self.assertEqual(gui._clamp_left_panel_width(1280, 420, 900), 820)
+
+    def test_clamp_left_panel_width_uses_default_window_size_when_unknown(self) -> None:
+        self.assertEqual(gui._clamp_left_panel_width(None, 420, 100), 520)
+
+    def test_apply_left_panel_drag_updates_state_and_page(self) -> None:
+        class FakeLeftPanel:
+            def __init__(self):
+                self.width = 420
+
+        class FakeWindow:
+            def __init__(self):
+                self.width = 1280
+
+        class FakePage:
+            def __init__(self):
+                self.window = FakeWindow()
+                self.update_calls = 0
+
+            def update(self):
+                self.update_calls += 1
+
+        state = {"left_width": 420, "left_panel": FakeLeftPanel()}
+        page = FakePage()
+
+        new_width = gui._apply_left_panel_drag(state, page, 50)
+
+        self.assertEqual(new_width, 470)
+        self.assertEqual(state["left_width"], 470)
+        self.assertEqual(state["left_panel"].width, 470)
+        self.assertEqual(page.update_calls, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
