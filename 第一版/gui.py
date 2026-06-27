@@ -185,12 +185,18 @@ def _apply_left_panel_drag(layout_state: dict[str, object], page: "ft.Page", del
     return new_width
 
 
-def _build_file_picker(*, on_select, on_result=None, **kwargs):
-    try:
-        return ft.FilePicker(on_select=on_select, **kwargs)
-    except TypeError:
-        callback = on_select if on_result is None else on_result
-        return ft.FilePicker(on_result=callback, **kwargs)
+def _build_file_picker(*, on_select, on_result=None):
+    picker = ft.FilePicker()
+    callback = on_select if on_result is None else on_result
+
+    for attr in ("on_select", "on_result"):
+        try:
+            setattr(picker, attr, callback)
+            break
+        except Exception:
+            continue
+
+    return picker
 
 
 def run() -> None:

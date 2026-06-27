@@ -14,8 +14,9 @@ import gui
 class GuiLayoutTests(unittest.TestCase):
     def test_build_file_picker_uses_on_select(self) -> None:
         class FakePicker:
-            def __init__(self, **kwargs):
-                self.kwargs = kwargs
+            def __init__(self):
+                self.on_select = None
+                self.on_result = None
 
         class FakeFT:
             FilePicker = FakePicker
@@ -27,8 +28,8 @@ class GuiLayoutTests(unittest.TestCase):
         finally:
             gui.ft = original_ft
 
-        self.assertIn("on_select", picker.kwargs)
-        self.assertNotIn("on_result", picker.kwargs)
+        self.assertIsNotNone(picker.on_select)
+        self.assertIsNone(picker.on_result)
 
     def test_clamp_left_panel_width_respects_minimum_and_maximum(self) -> None:
         self.assertEqual(gui._clamp_left_panel_width(1280, 420, -200), 340)
