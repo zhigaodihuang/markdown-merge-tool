@@ -192,6 +192,14 @@ def _merge_result_message(output_path: Path, merged_text: str) -> str:
     return f"已保存到 {output_path.as_posix()}；{stats.format_summary()}"
 
 
+def _update_status_line(status_line, page: "ft.Page", message: str, *, color: str = TEXT) -> None:
+    if status_line is None:
+        return
+    status_line.value = message
+    status_line.color = color
+    page.update()
+
+
 def _pill_button(
     label: str,
     icon: "ft.IconData | None",
@@ -414,11 +422,7 @@ def run() -> None:
     status_line = None
 
     def set_status(message: str, *, color: str = TEXT) -> None:
-        if status_line is None:
-            return
-        status_line.value = message
-        status_line.color = color
-        page_ref["page"].update()
+        _update_status_line(status_line, page_ref["page"], message, color=color)
 
     def sync_ui() -> None:
         if (
@@ -534,7 +538,7 @@ def run() -> None:
         _apply_left_panel_drag(layout_state, page_ref["page"], float(delta_x))
 
     def build_page(page: ft.Page) -> None:
-        nonlocal source_rows, selected_count, source_hint, output_field, output_label, file_count, preview_status, preview_box
+        nonlocal source_rows, selected_count, source_hint, output_field, output_label, file_count, preview_status, preview_box, status_line
         page_ref["page"] = page
         page.title = "Markdown 合并工具"
         page.bgcolor = APP_BG

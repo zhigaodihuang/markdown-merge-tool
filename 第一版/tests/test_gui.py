@@ -20,6 +20,28 @@ class GuiLayoutTests(unittest.TestCase):
         self.assertIn("本次合并共", message)
         self.assertIn("预计阅读时间约", message)
 
+    def test_update_status_line_updates_control_and_page(self) -> None:
+        class FakeStatusLine:
+            def __init__(self):
+                self.value = ""
+                self.color = ""
+
+        class FakePage:
+            def __init__(self):
+                self.update_calls = 0
+
+            def update(self):
+                self.update_calls += 1
+
+        fake_page = FakePage()
+        status_line = FakeStatusLine()
+
+        gui._update_status_line(status_line, fake_page, "已保存", color=gui.SUCCESS)
+
+        self.assertEqual(status_line.value, "已保存")
+        self.assertEqual(status_line.color, gui.SUCCESS)
+        self.assertEqual(fake_page.update_calls, 1)
+
     def test_main_layout_height_uses_window_height_when_available(self) -> None:
         class FakeWindow:
             def __init__(self, height):
