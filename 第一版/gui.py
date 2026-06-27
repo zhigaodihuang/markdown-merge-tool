@@ -187,6 +187,11 @@ def _show_snack(page: "ft.Page", message: str, *, color: str = TEXT) -> None:
     page.update()
 
 
+def _merge_result_message(output_path: Path, merged_text: str) -> str:
+    stats = summarize_merge_text(merged_text)
+    return f"已保存到 {output_path.as_posix()}；{stats.format_summary()}"
+
+
 def _pill_button(
     label: str,
     icon: "ft.IconData | None",
@@ -406,6 +411,14 @@ def run() -> None:
     file_count = None
     preview_status = None
     preview_box = None
+    status_line = None
+
+    def set_status(message: str, *, color: str = TEXT) -> None:
+        if status_line is None:
+            return
+        status_line.value = message
+        status_line.color = color
+        page_ref["page"].update()
 
     def sync_ui() -> None:
         if (
@@ -439,6 +452,7 @@ def run() -> None:
 
     def update_from_paths(paths: list[Path]) -> None:
         if not paths:
+            set_status("没有找到可用的路径。", color="#8A8A8E")
             _show_snack(page_ref["page"], "没有找到可用的路径。", color="#8A8A8E")
             return
 
@@ -449,6 +463,7 @@ def run() -> None:
     def merge_current_selection() -> None:
         files = workspace.files()
         if not files:
+            set_status("请先添加 Markdown 文件或文件夹。", color="#B42318")
             _show_snack(page_ref["page"], "请先添加 Markdown 文件或文件夹。", color="#B42318")
             return
 
@@ -469,9 +484,11 @@ def run() -> None:
     def do_merge() -> None:
         files = workspace.files()
         if not files:
+            set_status("没有可合并的 Markdown 文件。", color="#B42318")
             _show_snack(page_ref["page"], "没有可合并的 Markdown 文件。", color="#B42318")
             return
         if workspace.output_path is None:
+            set_status("请先选择输出路径。", color="#B42318")
             _show_snack(page_ref["page"], "请先选择输出路径。", color="#B42318")
             return
 
@@ -479,12 +496,9 @@ def run() -> None:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         merged_text = merge_markdown(files)
         output_path.write_text(merged_text, encoding="utf-8")
-        stats = summarize_merge_text(merged_text)
-        _show_snack(
-            page_ref["page"],
-            f"已保存到 {output_path.as_posix()}；{stats.format_summary()}",
-            color=SUCCESS,
-        )
+        message = _merge_result_message(output_path, merged_text)
+        set_status(message, color=SUCCESS)
+        _show_snack(page_ref["page"], message, color=SUCCESS)
         sync_ui()
 
     def clear_inputs(_event=None) -> None:
@@ -571,6 +585,12 @@ def run() -> None:
             fill_color="#FFFFFF",
             text_style=ft.TextStyle(color=TEXT, size=13, font_family=FONT_STACK),
             content_padding=_padding_symmetric(horizontal=18, vertical=16),
+        )
+        status_line = ft.Text(
+            "等待合并操作。",
+            color=MUTED,
+            size=13,
+            font_family=FONT_STACK,
         )
 
         drop_zone = ft.Container(
@@ -766,8 +786,17 @@ def run() -> None:
             ),
         )
 
-        page.add(title, subtitle, ft.Container(height=8), layout)
+        status_bar = _make_card(
+            ft.Container(
+                content=status_line,
+                padding=_padding_symmetric(horizontal=18, vertical=14),
+            ),
+            min_height=64,
+        )
+
+        page.add(title, subtitle, ft.Container(height=8), layout, ft.Container(height=12), status_bar)
         sync_ui()
+        set_status("等待合并操作。", color=MUTED)
 
     ft.run(build_page)
 

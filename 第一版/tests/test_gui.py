@@ -13,6 +13,13 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_merge_result_message_includes_path_and_summary(self) -> None:
+        message = gui._merge_result_message(Path("/tmp/merged.md"), "中文 ABC")
+
+        self.assertIn("/tmp/merged.md", message)
+        self.assertIn("本次合并共", message)
+        self.assertIn("预计阅读时间约", message)
+
     def test_main_layout_height_uses_window_height_when_available(self) -> None:
         class FakeWindow:
             def __init__(self, height):
