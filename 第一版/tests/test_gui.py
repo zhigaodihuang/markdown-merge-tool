@@ -260,6 +260,17 @@ class GuiLayoutTests(unittest.TestCase):
         self.assertEqual(state["left_panel"].width, 470)
         self.assertEqual(page.update_calls, 1)
 
+    def test_split_drag_delta_x_supports_multiple_event_shapes(self) -> None:
+        class Vec:
+            def __init__(self, x):
+                self.x = x
+
+        self.assertEqual(gui._split_drag_delta_x(types.SimpleNamespace(delta_x=12)), 12.0)
+        self.assertEqual(gui._split_drag_delta_x(types.SimpleNamespace(primary_delta=Vec(-8))), -8.0)
+        self.assertEqual(gui._split_drag_delta_x(types.SimpleNamespace(delta=(5, 2))), 5.0)
+        self.assertEqual(gui._split_drag_delta_x(types.SimpleNamespace(delta=Vec(3))), 3.0)
+        self.assertEqual(gui._split_drag_delta_x(types.SimpleNamespace()), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

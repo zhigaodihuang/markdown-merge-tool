@@ -356,6 +356,31 @@ def _apply_left_panel_drag(layout_state: dict[str, object], page: "ft.Page", del
     return new_width
 
 
+def _split_drag_delta_x(event) -> float:
+    for attr in ("delta_x", "primary_delta"):
+        value = getattr(event, attr, None)
+        if isinstance(value, (int, float)):
+            return float(value)
+        if value is not None and hasattr(value, "x"):
+            return float(value.x)
+        if isinstance(value, (tuple, list)) and value:
+            first = value[0]
+            if isinstance(first, (int, float)):
+                return float(first)
+
+    value = getattr(event, "delta", None)
+    if isinstance(value, (int, float)):
+        return float(value)
+    if value is not None and hasattr(value, "x"):
+        return float(value.x)
+    if isinstance(value, (tuple, list)) and value:
+        first = value[0]
+        if isinstance(first, (int, float)):
+            return float(first)
+
+    return 0.0
+
+
 def _main_layout_height(page: "ft.Page") -> int:
     window_height = page.window.height or 0
     if window_height <= 0:
@@ -494,7 +519,7 @@ def run() -> None:
         update_from_paths(dropped)
 
     def on_split_drag(event) -> None:
-        delta_x = getattr(event, "delta_x", 0) or getattr(event, "primary_delta", 0) or 0
+        delta_x = _split_drag_delta_x(event)
         if not delta_x:
             return
 
@@ -665,22 +690,39 @@ def run() -> None:
         left_panel.width = layout_state["left_width"]
         layout_state["left_panel"] = left_panel
 
-        handle = ft.GestureDetector(
-            content=ft.Container(
-                width=28,
-                bgcolor=APP_BG,
-                alignment=_center_alignment(),
-                content=ft.Container(
-                    width=4,
-                    height=64,
-                    border_radius=999,
-                    bgcolor=BORDER,
-                    expand=False,
-                ),
-            ),
-            on_pan_update=on_split_drag,
-            mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,
+        handle_bar = ft.Container(
+            width=4,
+            height=64,
+            border_radius=999,
+            bgcolor=BORDER,
+            expand=False,
         )
+        handle_area = ft.Container(
+            width=28,
+            expand=True,
+            bgcolor=APP_BG,
+            alignment=_center_alignment(),
+            content=handle_bar,
+        )
+        gesture_kwargs = {
+            "content": handle_area,
+            "mouse_cursor": ft.MouseCursor.RESIZE_LEFT_RIGHT,
+        }
+        gesture_behavior = getattr(ft, "GestureDetectorBehavior", None)
+        if gesture_behavior is not None:
+            opaque = getattr(gesture_behavior, "OPAQUE", None)
+            if opaque is not None:
+                gesture_kwargs["behavior"] = opaque
+
+        handle = None
+        for drag_name in ("on_horizontal_drag_update", "on_pan_update"):
+            try:
+                handle = ft.GestureDetector(**gesture_kwargs, **{drag_name: on_split_drag})
+                break
+            except TypeError:
+                continue
+        if handle is None:
+            handle = ft.GestureDetector(**gesture_kwargs)
 
         right_panel = _make_card(
             ft.Column(
