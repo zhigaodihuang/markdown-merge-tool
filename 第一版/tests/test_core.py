@@ -54,7 +54,7 @@ class CoreTests(unittest.TestCase):
 
             self.assertTrue(
                 merged.startswith(
-                    "## 目录\n\n- [Alpha](#alpha)\n  - [Detail](#detail)\n  - [Beta](#beta)\n- [Gamma](#gamma)\n\n"
+                    "## 目录\n\n  - [Alpha](#alpha)\n    - [Detail](#detail)\n    - [Beta](#beta)\n  - [Gamma](#gamma)\n\n"
                 )
             )
             self.assertIn("\n\n# Alpha\n\n## Detail\nbody\n\n## Beta\n\n# Gamma", merged)

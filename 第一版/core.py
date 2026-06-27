@@ -98,7 +98,7 @@ def build_markdown_toc(files: list[Path]) -> str:
             suffix = used_slugs.get(slug_base, 0)
             used_slugs[slug_base] = suffix + 1
             slug = slug_base if suffix == 0 else f"{slug_base}-{suffix}"
-            indent = "  " if level == 2 else ""
+            indent = "  " * level
             lines.append(f"{indent}- [{title}](#{slug})")
             has_entries = True
 
