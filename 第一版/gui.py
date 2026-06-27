@@ -52,6 +52,48 @@ def _build_padding(*, left: int = 0, top: int = 0, right: int = 0, bottom: int =
     return (left, top, right, bottom)
 
 
+def _build_border(width: int = 1, color: str | None = None):
+    border_cls = getattr(ft, "Border", None)
+    border_side_cls = getattr(ft, "BorderSide", None)
+    if border_cls is not None:
+        side = None
+        if border_side_cls is not None:
+            for factory in (
+                lambda: border_side_cls(width=width, color=color),
+                lambda: border_side_cls(width, color),
+                lambda: border_side_cls(width=width),
+                lambda: border_side_cls(width),
+            ):
+                try:
+                    side = factory()
+                    break
+                except Exception:
+                    continue
+        if side is not None:
+            for factory in (
+                lambda: border_cls(left=side, top=side, right=side, bottom=side),
+                lambda: border_cls(side, side, side, side),
+            ):
+                try:
+                    return factory()
+                except Exception:
+                    continue
+
+    border_mod = getattr(ft, "border", None)
+    if border_mod is not None:
+        for factory in (
+            lambda: border_mod.all(width=width, color=color),
+            lambda: border_mod.all(width, color),
+            lambda: border_mod.all(width),
+        ):
+            try:
+                return factory()
+            except Exception:
+                continue
+
+    return {"width": width, "color": color}
+
+
 def _center_alignment():
     alignment_cls = getattr(ft, "Alignment", None)
     if alignment_cls is not None:
@@ -124,7 +166,7 @@ def _file_rows(paths: list[Path]) -> list["ft.Control"]:
                 padding=_padding_symmetric(horizontal=12, vertical=10),
                 border_radius=14,
                 bgcolor=CARD_ALT,
-                border=ft.border.all(1, BORDER_SOFT),
+                border=_build_border(1, BORDER_SOFT),
             )
         )
     return rows
@@ -173,7 +215,7 @@ def _make_card(
         padding=padding,
         border_radius=26,
         bgcolor=CARD_BG,
-        border=ft.border.all(1, BORDER),
+        border=_build_border(1, BORDER),
         shadow=ft.BoxShadow(
             spread_radius=0,
             blur_radius=18,
@@ -450,7 +492,7 @@ def run() -> None:
             expand=True,
             border_radius=24,
             bgcolor="#F8F8FA",
-            border=ft.border.all(1, BORDER),
+            border=_build_border(1, BORDER),
             ink=True,
             on_click=choose_files,
         )

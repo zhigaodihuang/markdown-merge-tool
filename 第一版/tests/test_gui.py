@@ -12,6 +12,34 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_build_border_uses_border_classes_when_available(self) -> None:
+        class FakeBorderSide:
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+        class FakeBorder:
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+        class FakeFT:
+            Border = FakeBorder
+            BorderSide = FakeBorderSide
+            padding = object()
+            alignment = object()
+
+        original_ft = gui.ft
+        gui.ft = FakeFT()
+        try:
+            result = gui._build_border(1, "#D2D2D7")
+        finally:
+            gui.ft = original_ft
+
+        self.assertIsInstance(result, FakeBorder)
+        self.assertEqual(result.kwargs["left"].kwargs, {"width": 1, "color": "#D2D2D7"})
+        self.assertEqual(result.kwargs["top"].kwargs, {"width": 1, "color": "#D2D2D7"})
+
     def test_center_alignment_uses_alignment_class_when_available(self) -> None:
         class FakeAlignment:
             def __init__(self, *args, **kwargs):
