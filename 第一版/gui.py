@@ -328,8 +328,28 @@ def run() -> None:
     pending_merge = {"value": False}
     page_ref: dict[str, ft.Page] = {}
     layout_state: dict[str, object] = {"left_width": 420, "left_panel": None}
+    source_rows = None
+    selected_count = None
+    source_hint = None
+    output_field = None
+    output_label = None
+    file_count = None
+    preview_status = None
+    preview_box = None
 
     def sync_ui() -> None:
+        if (
+            source_rows is None
+            or selected_count is None
+            or source_hint is None
+            or output_field is None
+            or output_label is None
+            or file_count is None
+            or preview_status is None
+            or preview_box is None
+        ):
+            return
+
         files = workspace.files()
         source_rows.controls = _file_rows(workspace.input_paths) or [
             ft.Text("还没有添加任何输入。", color=MUTED, size=13, font_family=FONT_STACK)
@@ -458,6 +478,7 @@ def run() -> None:
     save_picker = _build_file_picker(on_select=on_save_result)
 
     def build_page(page: ft.Page) -> None:
+        nonlocal source_rows, selected_count, source_hint, output_field, output_label, file_count, preview_status, preview_box
         page_ref["page"] = page
         page.title = "Markdown 合并工具"
         page.bgcolor = APP_BG
