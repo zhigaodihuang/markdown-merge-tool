@@ -13,6 +13,17 @@ import ui_model
 
 
 class UiModelTests(unittest.TestCase):
+    def test_summarize_merge_text_counts_mixed_content(self) -> None:
+        text = "# 标题\n中文 ABC 12\n[链接](https://example.com) and `code`"
+
+        stats = ui_model.summarize_merge_text(text)
+
+        self.assertEqual(stats.cjk_characters, 6)
+        self.assertEqual(stats.latin_words, 4)
+        self.assertEqual(stats.character_units, 10)
+        self.assertEqual(stats.estimated_reading_seconds, 2)
+        self.assertEqual(stats.format_summary(), "本次合并共 10 字，预计阅读时间约2秒。")
+
     def test_parse_drop_paths_strips_wrapping_characters(self) -> None:
         parsed = ui_model.parse_drop_paths('{"C:\\\\temp\\\\a b.md"}')
 

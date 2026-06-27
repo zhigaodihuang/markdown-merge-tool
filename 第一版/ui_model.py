@@ -4,9 +4,63 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 from urllib.parse import unquote, urlparse
 
 from core import collect_markdown_files, merge_markdown, natural_key
+
+
+_MARKDOWN_LINK_RE = re.compile(r"!\[([^\]]*)\]\([^)]+\)|\[([^\]]+)\]\([^)]+\)")
+_MARKDOWN_DECORATION_RE = re.compile(
+    r"(?m)^(#{1,6}\s*|>\s*|[-*+]\s+|\d+\.\s+)|[`*_~]"
+)
+_WORD_RE = re.compile(r"[\u4e00-\u9fff]|[A-Za-z0-9]+(?:[\'-][A-Za-z0-9]+)?")
+
+
+@dataclass(frozen=True)
+class MergeStatistics:
+    character_units: int
+    cjk_characters: int
+    latin_words: int
+    estimated_reading_seconds: int
+
+    def format_summary(self) -> str:
+        if self.character_units <= 0:
+            return "本次合并未识别到可统计文本。"
+
+        reading_text = format_reading_time(self.estimated_reading_seconds)
+        return f"本次合并共 {self.character_units} 字，预计阅读时间约{reading_text}。"
+
+
+def _normalize_markdown_text(text: str) -> str:
+    text = _MARKDOWN_LINK_RE.sub(lambda match: match.group(1) or match.group(2) or "", text)
+    text = _MARKDOWN_DECORATION_RE.sub("", text)
+    return text
+
+
+def format_reading_time(total_seconds: int) -> str:
+    total_seconds = max(0, total_seconds)
+    minutes, seconds = divmod(total_seconds, 60)
+    if minutes <= 0:
+        return f"{seconds}秒"
+    if seconds <= 0:
+        return f"{minutes}分钟"
+    return f"{minutes}分{seconds}秒"
+
+
+def summarize_merge_text(text: str) -> MergeStatistics:
+    normalized = _normalize_markdown_text(text)
+    tokens = _WORD_RE.findall(normalized)
+    cjk_characters = sum(1 for token in tokens if len(token) == 1 and "\u4e00" <= token <= "\u9fff")
+    latin_words = sum(1 for token in tokens if len(token) > 1 or token.isascii())
+    character_units = cjk_characters + latin_words
+    estimated_reading_seconds = round(cjk_characters / 300 * 60 + latin_words / 200 * 60)
+    return MergeStatistics(
+        character_units=character_units,
+        cjk_characters=cjk_characters,
+        latin_words=latin_words,
+        estimated_reading_seconds=estimated_reading_seconds,
+    )
 
 
 def parse_drop_paths(data: str) -> list[Path]:

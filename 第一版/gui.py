@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 from core import merge_markdown
-from ui_model import MergeWorkspace
+from ui_model import MergeWorkspace, summarize_merge_text
 
 try:  # pragma: no cover - optional dependency in the local environment
     import flet as ft
@@ -477,8 +477,14 @@ def run() -> None:
 
         output_path = workspace.output_path
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(merge_markdown(files), encoding="utf-8")
-        _show_snack(page_ref["page"], f"已保存到 {output_path.as_posix()}", color=SUCCESS)
+        merged_text = merge_markdown(files)
+        output_path.write_text(merged_text, encoding="utf-8")
+        stats = summarize_merge_text(merged_text)
+        _show_snack(
+            page_ref["page"],
+            f"已保存到 {output_path.as_posix()}；{stats.format_summary()}",
+            color=SUCCESS,
+        )
         sync_ui()
 
     def clear_inputs(_event=None) -> None:
