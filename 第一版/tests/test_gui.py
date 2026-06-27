@@ -12,6 +12,29 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_padding_symmetric_uses_padding_only(self) -> None:
+        class FakePadding:
+            def __init__(self):
+                self.calls = []
+
+            def only(self, **kwargs):
+                self.calls.append(kwargs)
+                return kwargs
+
+        class FakeFT:
+            padding = FakePadding()
+
+        original_ft = gui.ft
+        gui.ft = FakeFT()
+        try:
+            fake_padding = gui.ft.padding
+            result = gui._padding_symmetric(horizontal=18, vertical=14)
+        finally:
+            gui.ft = original_ft
+
+        self.assertEqual(result, {"left": 18, "right": 18, "top": 14, "bottom": 14})
+        self.assertEqual(fake_padding.calls, [{"left": 18, "right": 18, "top": 14, "bottom": 14}])
+
     def test_build_file_picker_uses_on_select(self) -> None:
         class FakePicker:
             def __init__(self):

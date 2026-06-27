@@ -26,6 +26,15 @@ SUCCESS = "#0A7D38"
 FONT_STACK = "SF Pro Display"
 
 
+def _padding_symmetric(horizontal: int = 0, vertical: int = 0):
+    return ft.padding.only(
+        left=horizontal,
+        right=horizontal,
+        top=vertical,
+        bottom=vertical,
+    )
+
+
 def _show_snack(page: "ft.Page", message: str, *, color: str = TEXT) -> None:
     page.snack_bar = ft.SnackBar(
         content=ft.Text(message, color="#FFFFFF", font_family=FONT_STACK, size=13),
@@ -51,7 +60,7 @@ def _pill_button(
             shape=ft.RoundedRectangleBorder(radius=999),
             bgcolor=bg_color,
             color=fg_color,
-            padding=ft.padding.symmetric(horizontal=18, vertical=14),
+            padding=_padding_symmetric(horizontal=18, vertical=14),
         ),
     )
 
@@ -69,7 +78,7 @@ def _file_rows(paths: list[Path]) -> list["ft.Control"]:
                     spacing=10,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                padding=ft.padding.symmetric(horizontal=12, vertical=10),
+                padding=_padding_symmetric(horizontal=12, vertical=10),
                 border_radius=14,
                 bgcolor=CARD_ALT,
                 border=ft.border.all(1, BORDER_SOFT),
@@ -373,7 +382,7 @@ def run() -> None:
             filled=True,
             fill_color=CARD_ALT,
             text_style=ft.TextStyle(color=TEXT, size=12, font_family=FONT_STACK),
-            content_padding=ft.padding.symmetric(horizontal=14, vertical=12),
+            content_padding=_padding_symmetric(horizontal=14, vertical=12),
         )
         output_label = ft.Text("未选择输出路径", color=TEXT, size=13, font_family=FONT_STACK)
         file_count = ft.Text("0 个文件", color=MUTED, size=13, font_family=FONT_STACK)
@@ -389,7 +398,7 @@ def run() -> None:
             filled=True,
             fill_color="#FFFFFF",
             text_style=ft.TextStyle(color=TEXT, size=13, font_family=FONT_STACK),
-            content_padding=ft.padding.symmetric(horizontal=18, vertical=16),
+            content_padding=_padding_symmetric(horizontal=18, vertical=16),
         )
 
         drop_zone = ft.Container(
