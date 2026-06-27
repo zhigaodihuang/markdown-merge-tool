@@ -17,23 +17,35 @@ class GuiLayoutTests(unittest.TestCase):
             def __init__(self):
                 self.calls = []
 
-            def only(self, **kwargs):
-                self.calls.append(kwargs)
-                return kwargs
+            def __call__(self, *args, **kwargs):
+                self.calls.append((args, kwargs))
+                if kwargs:
+                    return kwargs
+                return args
 
         class FakeFT:
-            padding = FakePadding()
+            Padding = FakePadding()
+            padding = object()
 
         original_ft = gui.ft
         gui.ft = FakeFT()
         try:
-            fake_padding = gui.ft.padding
+            fake_padding = gui.ft.Padding
             result = gui._padding_symmetric(horizontal=18, vertical=14)
         finally:
             gui.ft = original_ft
 
-        self.assertEqual(result, {"left": 18, "right": 18, "top": 14, "bottom": 14})
-        self.assertEqual(fake_padding.calls, [{"left": 18, "right": 18, "top": 14, "bottom": 14}])
+        self.assertEqual(
+            result,
+            {"left": 18, "right": 18, "top": 14, "bottom": 14},
+        )
+        self.assertEqual(
+            fake_padding.calls,
+            [(
+                (),
+                {"left": 18, "top": 14, "right": 18, "bottom": 14},
+            )],
+        )
 
     def test_build_file_picker_uses_on_select(self) -> None:
         class FakePicker:

@@ -26,13 +26,34 @@ SUCCESS = "#0A7D38"
 FONT_STACK = "SF Pro Display"
 
 
+def _build_padding(*, left: int = 0, top: int = 0, right: int = 0, bottom: int = 0):
+    padding_cls = getattr(ft, "Padding", None)
+    if padding_cls is not None:
+        for factory in (
+            lambda: padding_cls(left=left, top=top, right=right, bottom=bottom),
+            lambda: padding_cls(left, top, right, bottom),
+        ):
+            try:
+                return factory()
+            except Exception:
+                continue
+
+    padding_mod = getattr(ft, "padding", None)
+    if padding_mod is not None:
+        for factory in (
+            lambda: padding_mod.all(max(left, top, right, bottom)),
+            lambda: padding_mod.symmetric(horizontal=max(left, right), vertical=max(top, bottom)),
+        ):
+            try:
+                return factory()
+            except Exception:
+                continue
+
+    return (left, top, right, bottom)
+
+
 def _padding_symmetric(horizontal: int = 0, vertical: int = 0):
-    return ft.padding.only(
-        left=horizontal,
-        right=horizontal,
-        top=vertical,
-        bottom=vertical,
-    )
+    return _build_padding(left=horizontal, top=vertical, right=horizontal, bottom=vertical)
 
 
 def _show_snack(page: "ft.Page", message: str, *, color: str = TEXT) -> None:
@@ -162,7 +183,7 @@ def _build_hint_panel(title: str, body: str) -> "ft.Container":
             ],
             spacing=8,
         ),
-        padding=ft.padding.only(bottom=6),
+        padding=_build_padding(bottom=6),
     )
 
 
