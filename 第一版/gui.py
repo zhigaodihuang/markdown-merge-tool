@@ -143,17 +143,36 @@ def _pill_button(
     bg_color: str = ACCENT,
     fg_color: str = "#FFFFFF",
 ) -> "ft.FilledButton":
-    return ft.FilledButton(
-        text=label,
-        icon=icon,
-        on_click=on_click,
-        style=ft.ButtonStyle(
-            shape=ft.RoundedRectangleBorder(radius=999),
-            bgcolor=bg_color,
-            color=fg_color,
-            padding=_padding_symmetric(horizontal=18, vertical=14),
-        ),
+    style = ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=999),
+        bgcolor=bg_color,
+        color=fg_color,
+        padding=_padding_symmetric(horizontal=18, vertical=14),
     )
+
+    try:
+        return ft.FilledButton(
+            text=label,
+            icon=icon,
+            on_click=on_click,
+            style=style,
+        )
+    except TypeError:
+        content_children: list[ft.Control] = []
+        if icon is not None:
+            content_children.append(ft.Icon(icon, color=fg_color, size=18))
+        content_children.append(ft.Text(label, color=fg_color, size=14, font_family=FONT_STACK))
+        return ft.FilledButton(
+            content=ft.Row(
+                content_children,
+                spacing=8,
+                alignment=ft.MainAxisAlignment.CENTER,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                tight=True,
+            ),
+            on_click=on_click,
+            style=style,
+        )
 
 
 def _file_rows(paths: list[Path]) -> list["ft.Control"]:

@@ -12,6 +12,72 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_pill_button_falls_back_to_content_when_text_is_unsupported(self) -> None:
+        class FakeControl:
+            pass
+
+        class FakeRow:
+            def __init__(self, controls, **kwargs):
+                self.controls = controls
+                self.kwargs = kwargs
+
+        class FakeText(FakeControl):
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+        class FakeIcon(FakeControl):
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+        class FakeButtonStyle:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+
+        class FakeRoundedRectangleBorder:
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+        class FakeFilledButton:
+            calls = []
+
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                FakeFilledButton.calls.append(kwargs)
+                if "text" in kwargs:
+                    raise TypeError("text unsupported")
+
+        class FakeMainAxisAlignment:
+            CENTER = object()
+
+        class FakeCrossAxisAlignment:
+            CENTER = object()
+
+        class FakeFT:
+            FilledButton = FakeFilledButton
+            Row = FakeRow
+            Text = FakeText
+            Icon = FakeIcon
+            ButtonStyle = FakeButtonStyle
+            RoundedRectangleBorder = FakeRoundedRectangleBorder
+            MainAxisAlignment = FakeMainAxisAlignment
+            CrossAxisAlignment = FakeCrossAxisAlignment
+            padding = object()
+            Alignment = object()
+
+        original_ft = gui.ft
+        gui.ft = FakeFT()
+        try:
+            button = gui._pill_button("测试", None, lambda: None)
+        finally:
+            gui.ft = original_ft
+
+        self.assertIn("content", button.kwargs)
+        self.assertNotIn("text", button.kwargs)
+        self.assertIsInstance(button.kwargs["content"], FakeRow)
+
     def test_min_height_kwargs_uses_height_fallback(self) -> None:
         result = gui._min_height_kwargs(640)
 
