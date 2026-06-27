@@ -12,6 +12,26 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_min_height_kwargs_prefers_box_constraints(self) -> None:
+        class FakeConstraints:
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+        class FakeFT:
+            BoxConstraints = FakeConstraints
+
+        original_ft = gui.ft
+        gui.ft = FakeFT()
+        try:
+            result = gui._min_height_kwargs(640)
+        finally:
+            gui.ft = original_ft
+
+        self.assertIn("constraints", result)
+        self.assertIsInstance(result["constraints"], FakeConstraints)
+        self.assertEqual(result["constraints"].kwargs, {"min_height": 640})
+
     def test_build_border_uses_border_classes_when_available(self) -> None:
         class FakeBorderSide:
             def __init__(self, *args, **kwargs):

@@ -94,6 +94,24 @@ def _build_border(width: int = 1, color: str | None = None):
     return {"width": width, "color": color}
 
 
+def _min_height_kwargs(min_height: int | None) -> dict[str, object]:
+    if min_height is None:
+        return {}
+
+    constraints_cls = getattr(ft, "BoxConstraints", None)
+    if constraints_cls is not None:
+        for factory in (
+            lambda: constraints_cls(min_height=min_height),
+            lambda: constraints_cls(min_height, min_height, min_height, min_height),
+        ):
+            try:
+                return {"constraints": factory()}
+            except Exception:
+                continue
+
+    return {"height": min_height}
+
+
 def _center_alignment():
     alignment_cls = getattr(ft, "Alignment", None)
     if alignment_cls is not None:
@@ -222,7 +240,7 @@ def _make_card(
             color="#14000000",
             offset=ft.Offset(0, 8),
         ),
-        min_height=min_height,
+        **_min_height_kwargs(min_height),
     )
 
 
