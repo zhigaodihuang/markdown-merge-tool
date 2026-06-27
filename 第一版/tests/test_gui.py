@@ -118,7 +118,7 @@ class GuiLayoutTests(unittest.TestCase):
     def test_min_height_kwargs_uses_height_fallback(self) -> None:
         result = gui._min_height_kwargs(640)
 
-        self.assertEqual(result, {})
+        self.assertEqual(result, {"height": 640})
 
     def test_build_border_uses_border_classes_when_available(self) -> None:
         class FakeBorderSide:

@@ -96,7 +96,9 @@ def _build_border(width: int = 1, color: str | None = None):
 
 
 def _min_height_kwargs(min_height: int | None) -> dict[str, object]:
-    return {}
+    if min_height is None:
+        return {}
+    return {"height": min_height}
 
 
 def _center_alignment():
