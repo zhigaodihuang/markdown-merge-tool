@@ -52,6 +52,28 @@ def _build_padding(*, left: int = 0, top: int = 0, right: int = 0, bottom: int =
     return (left, top, right, bottom)
 
 
+def _center_alignment():
+    alignment_cls = getattr(ft, "Alignment", None)
+    if alignment_cls is not None:
+        for factory in (
+            lambda: alignment_cls(0, 0),
+            lambda: alignment_cls(x=0, y=0),
+        ):
+            try:
+                return factory()
+            except Exception:
+                continue
+
+    alignment_mod = getattr(ft, "alignment", None)
+    if alignment_mod is not None:
+        for attr in ("center", "Alignment"):
+            value = getattr(alignment_mod, attr, None)
+            if value is not None:
+                return value
+
+    return (0, 0)
+
+
 def _padding_symmetric(horizontal: int = 0, vertical: int = 0):
     return _build_padding(left=horizontal, top=vertical, right=horizontal, bottom=vertical)
 
@@ -133,7 +155,7 @@ def _drop_card_content() -> "ft.Control":
             spacing=10,
             tight=True,
         ),
-        alignment=ft.alignment.center,
+        alignment=_center_alignment(),
         expand=True,
     )
 
@@ -424,7 +446,7 @@ def run() -> None:
 
         drop_zone = ft.Container(
             content=_drop_card_content(),
-            alignment=ft.alignment.center,
+            alignment=_center_alignment(),
             expand=True,
             border_radius=24,
             bgcolor="#F8F8FA",
@@ -537,7 +559,7 @@ def run() -> None:
             content=ft.Container(
                 width=28,
                 bgcolor=APP_BG,
-                alignment=ft.alignment.center,
+                alignment=_center_alignment(),
                 content=ft.Container(
                     width=4,
                     height=64,
@@ -595,7 +617,7 @@ def run() -> None:
         layout = ft.Row(
             [
                 left_panel,
-                ft.Container(width=28, content=handle, alignment=ft.alignment.center, bgcolor=APP_BG),
+                ft.Container(width=28, content=handle, alignment=_center_alignment(), bgcolor=APP_BG),
                 right_panel,
             ],
             spacing=0,

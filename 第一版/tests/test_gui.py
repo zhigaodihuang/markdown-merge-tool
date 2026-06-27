@@ -12,6 +12,29 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_center_alignment_uses_alignment_class_when_available(self) -> None:
+        class FakeAlignment:
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+        class FakeAlignmentModule:
+            center = object()
+
+        class FakeFT:
+            Alignment = FakeAlignment
+            alignment = FakeAlignmentModule()
+
+        original_ft = gui.ft
+        gui.ft = FakeFT()
+        try:
+            result = gui._center_alignment()
+        finally:
+            gui.ft = original_ft
+
+        self.assertIsInstance(result, FakeAlignment)
+        self.assertEqual(result.args, (0, 0))
+
     def test_padding_symmetric_uses_padding_only(self) -> None:
         class FakePadding:
             def __init__(self):
