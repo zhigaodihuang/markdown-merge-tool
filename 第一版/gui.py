@@ -507,7 +507,7 @@ def run() -> None:
 
         output_path = workspace.output_path
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        merged_text = merge_markdown(files)
+        merged_text = merge_markdown(files, include_toc=True)
         output_path.write_text(merged_text, encoding="utf-8")
         message = _merge_result_message(output_path, merged_text)
         set_status(message, color=SUCCESS)

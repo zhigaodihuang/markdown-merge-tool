@@ -42,6 +42,51 @@ class CoreTests(unittest.TestCase):
 
             self.assertEqual(merged, "alpha\n\nbeta")
 
+    def test_merge_markdown_can_prepend_toc_from_headings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "1.md"
+            second = root / "2.md"
+            first.write_text("# Alpha\n\n## Detail\nbody\n", encoding="utf-8")
+            second.write_text("## Beta\n\n# Gamma\n", encoding="utf-8")
+
+            merged = core.merge_markdown([first, second], include_toc=True)
+
+            self.assertTrue(
+                merged.startswith(
+                    "## 目录\n\n- [Alpha](#alpha)\n  - [Detail](#detail)\n  - [Beta](#beta)\n- [Gamma](#gamma)\n\n"
+                )
+            )
+            self.assertIn("\n\n# Alpha\n\n## Detail\nbody\n\n## Beta\n\n# Gamma", merged)
+
+    def test_merge_markdown_toc_skips_headings_inside_code_blocks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "1.md"
+            first.write_text(
+                "# Visible\n\n```md\n## Hidden\n```\n\n## Also Visible\n",
+                encoding="utf-8",
+            )
+
+            merged = core.merge_markdown([first], include_toc=True)
+
+            self.assertIn("- [Visible](#visible)", merged)
+            self.assertIn("- [Also Visible](#also-visible)", merged)
+            self.assertNotIn("Hidden", merged.split("\n\n", 1)[0])
+
+    def test_merge_markdown_toc_deduplicates_anchor_slugs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "1.md"
+            second = root / "2.md"
+            first.write_text("# Title\n", encoding="utf-8")
+            second.write_text("# Title\n", encoding="utf-8")
+
+            merged = core.merge_markdown([first, second], include_toc=True)
+
+            self.assertIn("- [Title](#title)", merged)
+            self.assertIn("- [Title](#title-1)", merged)
+
 
 if __name__ == "__main__":
     unittest.main()

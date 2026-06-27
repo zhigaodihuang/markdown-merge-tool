@@ -169,7 +169,8 @@ class MergeWorkspace:
         return expand_input_paths(self.input_paths, output=self.output_path)
 
     def merged_text(self) -> str:
-        return merge_markdown(self.files()) if self.files() else ""
+        files = self.files()
+        return merge_markdown(files, include_toc=True) if files else ""
 
     def preview_summary(self) -> str:
         files = self.files()
