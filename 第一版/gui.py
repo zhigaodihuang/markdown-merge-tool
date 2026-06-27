@@ -356,6 +356,13 @@ def _apply_left_panel_drag(layout_state: dict[str, object], page: "ft.Page", del
     return new_width
 
 
+def _main_layout_height(page: "ft.Page") -> int:
+    window_height = page.window.height or 0
+    if window_height <= 0:
+        window_height = 900
+    return max(640, window_height - 130)
+
+
 def run() -> None:
     if ft is None:
         raise RuntimeError(
@@ -717,15 +724,18 @@ def run() -> None:
             min_height=640,
         )
 
-        layout = ft.Row(
-            [
-                left_panel,
-                ft.Container(width=28, content=handle, alignment=_center_alignment(), bgcolor=APP_BG),
-                right_panel,
-            ],
-            spacing=0,
-            expand=True,
-            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+        layout = ft.Container(
+            height=_main_layout_height(page),
+            content=ft.Row(
+                [
+                    left_panel,
+                    ft.Container(width=28, content=handle, alignment=_center_alignment(), bgcolor=APP_BG),
+                    right_panel,
+                ],
+                spacing=0,
+                expand=True,
+                vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
         )
 
         page.add(title, subtitle, ft.Container(height=8), layout)

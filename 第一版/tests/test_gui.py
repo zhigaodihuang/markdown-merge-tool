@@ -13,6 +13,26 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_main_layout_height_uses_window_height_when_available(self) -> None:
+        class FakeWindow:
+            def __init__(self, height):
+                self.height = height
+
+        class FakePage:
+            def __init__(self, height):
+                self.window = FakeWindow(height)
+
+        self.assertEqual(gui._main_layout_height(FakePage(1000)), 870)
+
+    def test_main_layout_height_falls_back_when_window_height_missing(self) -> None:
+        class FakeWindow:
+            height = None
+
+        class FakePage:
+            window = FakeWindow()
+
+        self.assertEqual(gui._main_layout_height(FakePage()), 770)
+
     def test_choose_files_dialog_converts_selected_paths(self) -> None:
         fake_tk = types.ModuleType("tkinter")
 
