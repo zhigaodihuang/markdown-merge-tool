@@ -97,18 +97,6 @@ def _build_border(width: int = 1, color: str | None = None):
 def _min_height_kwargs(min_height: int | None) -> dict[str, object]:
     if min_height is None:
         return {}
-
-    constraints_cls = getattr(ft, "BoxConstraints", None)
-    if constraints_cls is not None:
-        for factory in (
-            lambda: constraints_cls(min_height=min_height),
-            lambda: constraints_cls(min_height, min_height, min_height, min_height),
-        ):
-            try:
-                return {"constraints": factory()}
-            except Exception:
-                continue
-
     return {"height": min_height}
 
 
