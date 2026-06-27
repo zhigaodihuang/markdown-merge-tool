@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 from core import merge_markdown
 from ui_model import MergeWorkspace, parse_drop_paths
@@ -124,6 +125,57 @@ def _center_alignment():
 
 def _padding_symmetric(horizontal: int = 0, vertical: int = 0):
     return _build_padding(left=horizontal, top=vertical, right=horizontal, bottom=vertical)
+
+
+def _run_tk_dialog(dialog_fn: Callable[..., object], *args, **kwargs):
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except Exception:
+        return None
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        return dialog_fn(filedialog, root, *args, **kwargs)
+    finally:
+        root.destroy()
+
+
+def _choose_directory_dialog(*, title: str) -> Path | None:
+    result = _run_tk_dialog(lambda filedialog, root: filedialog.askdirectory(parent=root, title=title))
+    if not result:
+        return None
+    return Path(result)
+
+
+def _choose_files_dialog(*, title: str) -> list[Path]:
+    result = _run_tk_dialog(
+        lambda filedialog, root: filedialog.askopenfilenames(
+            parent=root,
+            title=title,
+            filetypes=[("Markdown files", "*.md *.markdown"), ("All files", "*.*")],
+        )
+    )
+    if not result:
+        return []
+    return [Path(path) for path in result]
+
+
+def _choose_save_dialog(*, title: str, default_name: str) -> Path | None:
+    result = _run_tk_dialog(
+        lambda filedialog, root: filedialog.asksaveasfilename(
+            parent=root,
+            title=title,
+            initialfile=default_name,
+            defaultextension=".md",
+            filetypes=[("Markdown files", "*.md"), ("All files", "*.*")],
+        )
+    )
+    if not result:
+        return None
+    return Path(result)
 
 
 def _show_snack(page: "ft.Page", message: str, *, color: str = TEXT) -> None:
@@ -304,20 +356,6 @@ def _apply_left_panel_drag(layout_state: dict[str, object], page: "ft.Page", del
     return new_width
 
 
-def _build_file_picker(*, on_select, on_result=None):
-    picker = ft.FilePicker()
-    callback = on_select if on_result is None else on_result
-
-    for attr in ("on_select", "on_result"):
-        try:
-            setattr(picker, attr, callback)
-            break
-        except Exception:
-            continue
-
-    return picker
-
-
 def run() -> None:
     if ft is None:
         raise RuntimeError(
@@ -376,28 +414,6 @@ def run() -> None:
         ensure_output_path()
         sync_ui()
 
-    def on_pick_folder_result(event) -> None:
-        folder = getattr(event, "path", None)
-        if not folder:
-            return
-        update_from_paths([Path(folder)])
-
-    def on_pick_files_result(event) -> None:
-        selected = [Path(file.path) for file in getattr(event, "files", []) if getattr(file, "path", None)]
-        update_from_paths(selected)
-
-    def on_save_result(event) -> None:
-        selected = getattr(event, "path", None)
-        if not selected:
-            return
-
-        workspace.output_path = Path(selected)
-        sync_ui()
-
-        if pending_merge["value"]:
-            pending_merge["value"] = False
-            do_merge()
-
     def merge_current_selection() -> None:
         files = workspace.files()
         if not files:
@@ -406,11 +422,14 @@ def run() -> None:
 
         if workspace.output_path is None:
             pending_merge["value"] = True
-            save_picker.save_file(
-                dialog_title="选择合并结果保存位置",
-                file_name="merged.md",
-                allowed_extensions=["md"],
-            )
+            selected = _choose_save_dialog(title="选择合并结果保存位置", default_name="merged.md")
+            if selected is None:
+                pending_merge["value"] = False
+                return
+            workspace.output_path = selected
+            sync_ui()
+            pending_merge["value"] = False
+            do_merge()
             return
 
         do_merge()
@@ -437,22 +456,23 @@ def run() -> None:
         sync_ui()
 
     def choose_folder(_event=None) -> None:
-        folder_picker.get_directory_path(dialog_title="选择 Markdown 文件夹")
+        selected = _choose_directory_dialog(title="选择 Markdown 文件夹")
+        if selected is None:
+            return
+        update_from_paths([selected])
 
     def choose_files(_event=None) -> None:
-        files_picker.pick_files(
-            allow_multiple=True,
-            dialog_title="选择 Markdown 文件",
-            file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["md", "markdown"],
-        )
+        selected = _choose_files_dialog(title="选择 Markdown 文件")
+        if not selected:
+            return
+        update_from_paths(selected)
 
     def choose_output(_event=None) -> None:
-        save_picker.save_file(
-            dialog_title="选择输出文件",
-            file_name="merged.md",
-            allowed_extensions=["md"],
-        )
+        selected = _choose_save_dialog(title="选择输出文件", default_name="merged.md")
+        if selected is None:
+            return
+        workspace.output_path = selected
+        sync_ui()
 
     def on_drop_accept(event) -> None:
         raw = getattr(event, "data", "") or getattr(event, "files", "")
@@ -473,10 +493,6 @@ def run() -> None:
 
         _apply_left_panel_drag(layout_state, page_ref["page"], float(delta_x))
 
-    folder_picker = _build_file_picker(on_select=on_pick_folder_result)
-    files_picker = _build_file_picker(on_select=on_pick_files_result)
-    save_picker = _build_file_picker(on_select=on_save_result)
-
     def build_page(page: ft.Page) -> None:
         nonlocal source_rows, selected_count, source_hint, output_field, output_label, file_count, preview_status, preview_box
         page_ref["page"] = page
@@ -487,7 +503,6 @@ def run() -> None:
         page.window.min_height = 720
         page.theme_mode = ft.ThemeMode.LIGHT
         page.scroll = ft.ScrollMode.AUTO
-        page.overlay.extend([folder_picker, files_picker, save_picker])
 
         title = ft.Text(
             "Markdown 合并工具",

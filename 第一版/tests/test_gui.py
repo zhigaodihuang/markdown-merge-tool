@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+import types
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
@@ -12,6 +13,42 @@ import gui
 
 
 class GuiLayoutTests(unittest.TestCase):
+    def test_choose_files_dialog_converts_selected_paths(self) -> None:
+        fake_tk = types.ModuleType("tkinter")
+
+        class FakeRoot:
+            def withdraw(self):
+                pass
+
+            def attributes(self, *_args, **_kwargs):
+                pass
+
+            def destroy(self):
+                pass
+
+        fake_tk.Tk = lambda: FakeRoot()
+        fake_filedialog = types.ModuleType("tkinter.filedialog")
+        fake_filedialog.askopenfilenames = lambda **_kwargs: ("/tmp/a.md", "/tmp/b.md")
+        fake_tk.filedialog = fake_filedialog
+
+        original_tkinter = sys.modules.get("tkinter")
+        original_filedialog = sys.modules.get("tkinter.filedialog")
+        sys.modules["tkinter"] = fake_tk
+        sys.modules["tkinter.filedialog"] = fake_filedialog
+        try:
+            result = gui._choose_files_dialog(title="选择 Markdown 文件")
+        finally:
+            if original_tkinter is None:
+                sys.modules.pop("tkinter", None)
+            else:
+                sys.modules["tkinter"] = original_tkinter
+            if original_filedialog is None:
+                sys.modules.pop("tkinter.filedialog", None)
+            else:
+                sys.modules["tkinter.filedialog"] = original_filedialog
+
+        self.assertEqual([str(path) for path in result], ["/tmp/a.md", "/tmp/b.md"])
+
     def test_pill_button_falls_back_to_content_when_text_is_unsupported(self) -> None:
         class FakeControl:
             pass
@@ -168,25 +205,6 @@ class GuiLayoutTests(unittest.TestCase):
                 {"left": 18, "top": 14, "right": 18, "bottom": 14},
             )],
         )
-
-    def test_build_file_picker_uses_on_select(self) -> None:
-        class FakePicker:
-            def __init__(self):
-                self.on_select = None
-                self.on_result = None
-
-        class FakeFT:
-            FilePicker = FakePicker
-
-        original_ft = gui.ft
-        gui.ft = FakeFT()
-        try:
-            picker = gui._build_file_picker(on_select=lambda _event: None)
-        finally:
-            gui.ft = original_ft
-
-        self.assertIsNotNone(picker.on_select)
-        self.assertIsNone(picker.on_result)
 
     def test_clamp_left_panel_width_respects_minimum_and_maximum(self) -> None:
         self.assertEqual(gui._clamp_left_panel_width(1280, 420, -200), 340)
